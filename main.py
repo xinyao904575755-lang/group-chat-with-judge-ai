@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Entry program for make.fun bounty
+"""Entry for the make.fun bounty
 "Name the Group Chat Between You and the Judge AI"
 (slug: u-shino-name-the-group-chat-between-you-and-the-judge-233d1b39).
 
@@ -20,7 +20,7 @@ NAME = "Judge Dread and the Repeat Offender"
 
 
 def main() -> int:
-    # Gate: UTF-8 text of 1 to 140 characters, not only white space.
+    # Gate: one line, 1 to 140 UTF-8 characters, not only white space.
     if not (1 <= len(NAME) <= 140) or not NAME.strip():
         print(f"entry fails gate: {len(NAME)} characters", file=sys.stderr)
         return 1
@@ -29,7 +29,16 @@ def main() -> int:
         return 1
 
     out_dir = os.environ.get("OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+    except OSError as exc:
+        print(f"check failed: cannot create output dir {out_dir}: {exc}",
+              file=sys.stderr)
+        return 1
+    if not os.path.isdir(out_dir) or not os.access(out_dir, os.W_OK):
+        print(f"check failed: output dir {out_dir} is not writable",
+              file=sys.stderr)
+        return 1
     out_path = os.path.join(out_dir, "entry.txt")
     with open(out_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(NAME)
