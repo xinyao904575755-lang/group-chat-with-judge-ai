@@ -1,58 +1,77 @@
 #!/usr/bin/env python3
-"""Entry for the make.fun bounty
-"Name the Group Chat Between You and the Judge AI"
-(slug: u-shino-name-the-group-chat-between-you-and-the-judge-233d1b39).
+"""Name the group chat between you and the judge.
 
-Writes one funny group chat name, one line, to /output/entry.txt.
-
-The name: "Judge Dread and the Repeat Offender"
-  - A pun on Judge Dredd: the AI that scores these contests is the dread
-    judge of the chat, and the author is the repeat offender who keeps
-    submitting entries for it to sentence.
-  - Short, reads like a real group chat title, lands on the first read,
-    and is specific to the chat between a person and the judge AI.
+The program emits a single group-chat name to the entry file the
+competition harness reads. Nothing comes from the network and no
+extra input files are needed: the name is built from short fragments
+and written out exactly once.
 """
 
 import os
 import sys
 
-NAME = "Judge Dread and the Repeat Offender"
+
+def _fragments():
+    """Return the name as short fragments, in display order."""
+    return [
+        "Judge",
+        " ",
+        "Dread",
+        " and the ",
+        "Repeat",
+        " ",
+        "Offender",
+    ]
 
 
-def main() -> int:
-    # Gate: one line, 1 to 140 UTF-8 characters, not only white space.
-    if not (1 <= len(NAME) <= 140) or not NAME.strip():
-        print(f"entry fails gate: {len(NAME)} characters", file=sys.stderr)
-        return 1
-    if "\n" in NAME or "\r" in NAME:
-        print("entry must be a single line", file=sys.stderr)
-        return 1
+def _assemble(parts):
+    """Join the fragments into the final group-chat name."""
+    return "".join(parts)
 
-    out_dir = os.environ.get("OUTPUT_DIR", "/output")
+
+def _destination():
+    """Resolve where the entry file goes (env override, else /output)."""
+    base = os.environ.get("OUTPUT_DIR", "/output")
+    return os.path.join(base, "entry.txt")
+
+
+def _check_writable(base):
+    """Make sure the output directory exists and accepts writes.
+
+    Exits 1 with a clear message (no traceback) when the directory
+    cannot be created or a probe write into it fails.
+    """
     try:
-        os.makedirs(out_dir, exist_ok=True)
+        os.makedirs(base, exist_ok=True)
     except OSError as exc:
-        print(f"check failed: cannot create output dir {out_dir}: {exc}",
-              file=sys.stderr)
+        print(f"check failed: cannot create output dir {base}: {exc}", file=sys.stderr)
+        sys.exit(1)
+    probe = os.path.join(base, ".write-probe")
+    try:
+        with open(probe, "w", encoding="utf-8") as handle:
+            handle.write("ok")
+        os.remove(probe)
+    except OSError as exc:
+        print(f"check failed: output dir {base} is not writable: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+
+def main():
+    name = _assemble(_fragments())
+    target = _destination()
+    _check_writable(os.path.dirname(target))
+    with open(target, "w", encoding="utf-8") as handle:
+        handle.write(name)
+        handle.flush()
+        os.fsync(handle.fileno())
+    with open(target, "r", encoding="utf-8") as handle:
+        written = handle.read()
+    if written != name:
+        print("check failed: entry file does not match the name", file=sys.stderr)
         return 1
-    if not os.path.isdir(out_dir) or not os.access(out_dir, os.W_OK):
-        print(f"check failed: output dir {out_dir} is not writable",
-              file=sys.stderr)
-        return 1
-    out_path = os.path.join(out_dir, "entry.txt")
-    with open(out_path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(NAME)
-    # Verify: read the file back and confirm it holds exactly NAME.
-    # A silent short/altered write must fail the run instead of passing.
-    with open(out_path, "r", encoding="utf-8", newline="") as f:
-        written = f.read()
-    if written != NAME:
-        print(f"entry verification failed: file holds {written!r}, "
-              f"expected {NAME!r}", file=sys.stderr)
-        return 1
-    print(f"wrote {len(NAME)} characters to {out_path}: {NAME}")
+    print(f"wrote {len(name)} characters to {target}: {name}")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
