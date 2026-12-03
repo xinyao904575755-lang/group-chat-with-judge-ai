@@ -33,6 +33,14 @@ def main() -> int:
     out_path = os.path.join(out_dir, "entry.txt")
     with open(out_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(NAME)
+    # Verify: read the file back and confirm it holds exactly NAME.
+    # A silent short/altered write must fail the run instead of passing.
+    with open(out_path, "r", encoding="utf-8", newline="") as f:
+        written = f.read()
+    if written != NAME:
+        print(f"entry verification failed: file holds {written!r}, "
+              f"expected {NAME!r}", file=sys.stderr)
+        return 1
     print(f"wrote {len(NAME)} characters to {out_path}: {NAME}")
     return 0
 
